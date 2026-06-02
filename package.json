@@ -1,0 +1,68 @@
+{
+  "name": "nnn-socket.io-client",
+  "version": "0.0.1",
+  "description": "Socket.IO client for nnn-socket.io — room:join/leave, auto-prefixed room events, reconnect re-join",
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    }
+  },
+  "sideEffects": false,
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/theanh-it/nnn-socket.io-client.git"
+  },
+  "homepage": "https://github.com/theanh-it/nnn-socket.io-client#readme",
+  "bugs": {
+    "url": "https://github.com/theanh-it/nnn-socket.io-client/issues"
+  },
+  "author": {
+    "name": "The Anh",
+    "email": "theanhit.com@gmail.com",
+    "url": "https://github.com/theanh-it"
+  },
+  "files": [
+    "dist/index.js",
+    "dist/index.d.ts",
+    "dist/client.d.ts",
+    "dist/room.d.ts",
+    "dist/errors.d.ts",
+    "dist/types.d.ts",
+    "README.md",
+    "README.vi.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json && bun build ./src/index.ts --outdir ./dist --target browser --external socket.io-client",
+    "test": "bun test tests --concurrency 1",
+    "prepack": "bun run build",
+    "prepublishOnly": "bun run build"
+  },
+  "keywords": [
+    "socket.io-client",
+    "nnn-socket.io",
+    "nnn-socket.io-client",
+    "websocket",
+    "realtime",
+    "rooms"
+  ],
+  "license": "MIT",
+  "engines": {
+    "node": ">=18"
+  },
+  "devDependencies": {
+    "@types/bun": "latest",
+    "socket.io": "^4.8.1",
+    "socket.io-client": "^4.8.1",
+    "typescript": "^5.8.3"
+  },
+  "peerDependencies": {
+    "socket.io-client": "^4.0.0"
+  }
+}

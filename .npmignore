@@ -1,0 +1,18 @@
+# Source & dev (package.json "files" is the whitelist; this is a safety net)
+src/
+tests/
+node_modules/
+.git/
+.github/
+
+# Local / tooling
+*.tgz
+coverage/
+*.log
+.env
+.env.*
+.DS_Store
+*.tsbuildinfo
+bun.lock
+test-sockets-client/
+tests/fixtures/
