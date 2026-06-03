@@ -47,7 +47,7 @@ export class RoomHandle {
       return { room: this.room, params: this._params };
     }
 
-    const ack = await this.emitAck<RoomAck>(this.opts.joinEvent, {
+    const ack = await this.emitProtocolAck<RoomAck>(this.opts.joinEvent, {
       room: this.room,
     });
 
@@ -64,7 +64,7 @@ export class RoomHandle {
   async leave(): Promise<RoomJoinResult | null> {
     if (!this._joined) return null;
 
-    const ack = await this.emitAck<RoomAck>(this.opts.leaveEvent, {
+    const ack = await this.emitProtocolAck<RoomAck>(this.opts.leaveEvent, {
       room: this.room,
     });
 
@@ -82,9 +82,36 @@ export class RoomHandle {
     this.socket.emit(this.eventName(event), ...args);
   }
 
+  /**
+   * Emit a room-scoped event and wait for the server ack callback.
+   * Wire name: `${room}:${event}` (e.g. `notes:save`).
+   *
+   * Requires the server room handler to invoke the ack argument
+   * (supported by `nnn-socket.io` ≥ 0.0.2).
+   */
+  async emitAck<T>(event: string, ...args: unknown[]): Promise<T> {
+    const wireEvent = this.eventName(event);
+    return new Promise<T>((resolve, reject) => {
+      const timer = setTimeout(() => {
+        reject(new NnnAckTimeoutError(wireEvent, this.opts.ackTimeout, this.room));
+      }, this.opts.ackTimeout);
+
+      this.socket.emit(wireEvent, ...args, (response: T) => {
+        clearTimeout(timer);
+        resolve(response);
+      });
+    });
+  }
+
   async emitJoined(event: string, ...args: unknown[]): Promise<void> {
     await this.join();
     this.emit(event, ...args);
+  }
+
+  /** Join if needed, then {@link emitAck}. */
+  async emitJoinedAck<T>(event: string, ...args: unknown[]): Promise<T> {
+    await this.join();
+    return this.emitAck<T>(event, ...args);
   }
 
   on(event: string, handler: (...args: any[]) => void): () => void {
@@ -105,7 +132,7 @@ export class RoomHandle {
     else this.socket.off(name);
   }
 
-  private emitAck<T>(event: string, payload: unknown): Promise<T> {
+  private emitProtocolAck<T>(event: string, payload: unknown): Promise<T> {
     return new Promise<T>((resolve, reject) => {
       const timer = setTimeout(() => {
         reject(new NnnAckTimeoutError(event, this.opts.ackTimeout, this.room));

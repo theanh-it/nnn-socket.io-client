@@ -12,6 +12,7 @@ import {
   startTestServer,
   writeChatRoom,
   writeDynamicRoom,
+  writeNotesRoom,
   clearRequireCacheForFixtures,
 } from "./helpers";
 
@@ -73,7 +74,10 @@ describe("nnn-socket.io-client", () => {
     const { port, stop } = await startTestServer();
 
     try {
-      const client = createNnnClient({ url: `http://localhost:${port}` });
+      const client = createNnnClient({
+        url: `http://localhost:${port}`,
+        ackTimeout: 3000,
+      });
       await client.connect();
 
       await expect(client.join("chat")).rejects.toBeInstanceOf(NnnRoomError);
@@ -192,7 +196,10 @@ describe("nnn-socket.io-client", () => {
     const { port, stop } = await startTestServer();
 
     try {
-      const client = createNnnClient({ url: `http://localhost:${port}` });
+      const client = createNnnClient({
+        url: `http://localhost:${port}`,
+        ackTimeout: 3000,
+      });
       const room = client.room("room/[id]", { id: "alpha" });
       const received = new Promise<any>((resolve) =>
         room.once("echo", resolve)
@@ -222,7 +229,10 @@ describe("nnn-socket.io-client", () => {
     const { port, stop } = await startTestServer();
 
     try {
-      const client = createNnnClient({ url: `http://localhost:${port}` });
+      const client = createNnnClient({
+        url: `http://localhost:${port}`,
+        ackTimeout: 3000,
+      });
       await client.connect();
       const result = await client.join("room/[id]", { id: "beta" });
 
@@ -327,6 +337,60 @@ describe("nnn-socket.io-client", () => {
     } finally {
       (globalThis as { __nnnClientTestBlockJoin?: boolean }).__nnnClientTestBlockJoin =
         false;
+      await stop();
+    }
+  });
+
+  it("emitAck trên room event (notes:save)", async () => {
+    writeNotesRoom();
+    const { port, stop } = await startTestServer();
+
+    try {
+      const client = createNnnClient({
+        url: `http://localhost:${port}`,
+        ackTimeout: 3000,
+      });
+      const notes = client.room("notes");
+
+      await client.connect();
+      await notes.join();
+
+      const res = await notes.emitAck<{ ok: boolean; id?: string; title?: string }>(
+        "save",
+        { title: "Hello" }
+      );
+      expect(res.ok).toBe(true);
+      expect(res.id).toBe("note-1");
+      expect(res.title).toBe("Hello");
+
+      client.disconnect();
+    } finally {
+      await stop();
+    }
+  });
+
+  it("emitJoinedAck tự join rồi emitAck", async () => {
+    writeNotesRoom();
+    const { port, stop } = await startTestServer();
+
+    try {
+      const client = createNnnClient({
+        url: `http://localhost:${port}`,
+        ackTimeout: 3000,
+      });
+      const notes = client.room("notes");
+
+      await client.connect();
+      const res = await notes.emitJoinedAck<{ ok: boolean; title?: string }>(
+        "save",
+        { title: "Auto" }
+      );
+      expect(res.ok).toBe(true);
+      expect(res.title).toBe("Auto");
+      expect(notes.joined).toBe(true);
+
+      client.disconnect();
+    } finally {
       await stop();
     }
   });
