@@ -1,10 +1,10 @@
 # nnn-socket.io-client
 
-[English](./README.md) | **Tiếng Việt**
+[English](https://github.com/theanh-it/nnn-socket.io-client/blob/main/README.md) | **Tiếng Việt**
 
-> **Phiên bản:** 0.0.1 · **Peer dep:** [socket.io-client](https://socket.io/docs/v4/client-api/) ^4
+> **Phiên bản:** 0.0.2 · **Server:** [nnn-socket.io](https://www.npmjs.com/package/nnn-socket.io) ≥ 0.0.2 · **Peer:** [socket.io-client](https://socket.io/docs/v4/client-api/) ^4
 
-Client chính thức cho server [nnn-socket.io](../nnn-socket.io/). Bọc `socket.io-client` để bạn không phải tự gõ `room:join`, prefix `chat:message`, hay join lại sau reconnect.
+Client chính thức cho server [nnn-socket.io](https://www.npmjs.com/package/nnn-socket.io). Bọc `socket.io-client` — không cần tự gõ `room:join`, prefix `chat:message`, join lại sau reconnect, hay ack trên room event.
 
 ---
 
@@ -12,31 +12,26 @@ Client chính thức cho server [nnn-socket.io](../nnn-socket.io/). Bọc `socke
 
 Server `nnn-socket.io` quy ước:
 
-1. Client phải **vào phòng** bằng `room:join` (có ack).
-2. Event trong phòng gửi dạng **`tên-phòng:tên-event`** (vd `chat:message`).
-3. Room động trên server là file `room/[id]/index.ts` → client join chuỗi `"room/alpha"`.
+1. Client **vào phòng** bằng `room:join` (có ack).
+2. Event trong phòng dạng **`tên-phòng:tên-event`** (vd `chat:message`).
+3. Room động `room/[id]/index.ts` → client join `"room/alpha"`.
 
-Package client giúp:
-
-| Việc thủ công (raw Socket.IO) | Với `nnn-socket.io-client` |
-|-------------------------------|----------------------------|
-| `socket.emit("room:join", { room: "chat" }, ack => …)` | `await chat.join()` |
+| Thủ công (Socket.IO thuần) | Với client này |
+|----------------------------|----------------|
+| `socket.emit("room:join", …)` | `await chat.join()` |
 | `socket.emit("chat:message", data)` | `chat.emit("message", data)` |
+| `socket.emit("notes:save", data, ack)` | `await notes.emitAck("save", data)` |
 | Tự join lại sau mất mạng | `autoRejoin: true` (mặc định) |
-| Tự ghép `"room/" + id` | `client.room("room/[id]", { id })` |
-
-**Không bắt buộc:** app vẫn dùng `socket.io-client` thuần nếu implement đúng protocol. Package này chỉ giảm lỗi và boilerplate.
+| Ghép `"room/" + id` | `client.room("room/[id]", { id })` |
 
 ---
 
 ## Dành cho ai?
 
-Bạn nên:
+- Server chạy **[nnn-socket.io](https://www.npmjs.com/package/nnn-socket.io) ≥ 0.0.2**
+- Biết `async/await` và `socket.on` / `emit`
 
-- Đã có (hoặc sẽ có) server dùng **`nnn-socket.io`**
-- Biết cơ bản `async/await` và `socket.on` / `emit`
-
-Chưa cần đọc hết README server — phần [Hướng dẫn 5 phút](#2-hướng-dẫn-5-phút) bên dưới đủ để chạy chat đơn giản.
+Phần [Hướng dẫn 5 phút](#2-hướng-dẫn-5-phút) đủ để chạy chat đơn giản.
 
 ---
 
@@ -44,17 +39,17 @@ Chưa cần đọc hết README server — phần [Hướng dẫn 5 phút](#2-h�
 
 1. [Cài đặt](#1-cài-đặt)
 2. [Hướng dẫn 5 phút](#2-hướng-dẫn-5-phút)
-3. [Ba quy tắc cần nhớ](#3-ba-quy-tắc-cần-nhớ)
+3. [Ba quy tắc](#3-ba-quy-tắc-cần-nhớ)
 4. [Luồng kết nối](#4-luồng-kết-nối)
 5. [Ánh xạ server ↔ client](#5-ánh-xạ-server--client)
-6. [Ví dụ chat đầy đủ](#6-ví-dụ-chat-đầy-đủ)
+6. [Ví dụ chat](#6-ví-dụ-chat-đầy-đủ)
 7. [Room động](#7-room-động-param)
 8. [Reconnect](#8-reconnect)
-9. [API tham khảo](#9-api-tham-khảo)
-10. [Lỗi & xử lý sự cố](#10-lỗi--xử-lý-sự-cố)
-11. [Browser & bundler](#11-browser--bundler)
+9. [API](#9-api-tham-khảo)
+10. [Lỗi & debug](#10-lỗi--xử-lý-sự-cố)
+11. [Browser](#11-browser--bundler)
 12. [FAQ](#12-faq)
-13. [Liên kết & License](#13-liên-kết--license)
+13. [Liên kết](#13-liên-kết--license)
 
 ---
 
@@ -62,17 +57,18 @@ Chưa cần đọc hết README server — phần [Hướng dẫn 5 phút](#2-h�
 
 ```bash
 bun add nnn-socket.io-client socket.io-client
-# hoặc: npm install nnn-socket.io-client socket.io-client
+# Server: bun add nnn-socket.io socket.io
 ```
 
-`socket.io-client` là **peer dependency** — bạn phải cài cùng (npm 7+ thường tự gợi ý).
+`socket.io-client` là **peer dependency** — cài cùng package này.
 
-**Yêu cầu:** Node.js ≥ 18 hoặc Bun; TypeScript là tùy chọn (`peerDependenciesMeta`).
+**Yêu cầu:** Node.js ≥ 18 hoặc Bun; TypeScript tùy chọn.
 
-Chạy demo server (nếu clone monorepo):
+Demo server:
 
 ```bash
-cd ../nnn-socket.io && bun install && bun run demo
+git clone https://github.com/theanh-it/nnn-socket.io.git
+cd nnn-socket.io && bun install && bun run demo
 # http://localhost:3000/chat
 ```
 
@@ -80,50 +76,25 @@ cd ../nnn-socket.io && bun install && bun run demo
 
 ## 2. Hướng dẫn 5 phút
 
-Giả sử server đã có file `sockets/chat/index.ts` với handler `on.message` (xem [nnn-socket.io](../nnn-socket.io/README.vi.md)).
-
-### Bước 1 — Tạo client
+Xem [README server (VI)](https://github.com/theanh-it/nnn-socket.io/blob/main/README.vi.md) cho cấu hình `sockets/chat/`.
 
 ```ts
 import { createNnnClient } from "nnn-socket.io-client";
 
 const client = createNnnClient({
-  url: "http://localhost:3000", // không gồn path namespace
-  socketOptions: {
-    auth: { username: "alice" }, // server có thể đọc trong beforeJoin
-  },
+  url: "http://localhost:3000",
+  socketOptions: { auth: { username: "alice" } },
 });
-```
 
-### Bước 2 — Đăng ký listener (trước khi connect)
+const chat = client.room("chat");
+chat.on("message", (payload) => console.log(payload));
 
-```ts
-const chat = client.room("chat"); // "chat" = tên folder sockets/chat/
-
-chat.on("message", (payload) => {
-  console.log("Tin nhắn:", payload);
-});
-```
-
-### Bước 3 — Kết nối và vào phòng
-
-```ts
 await client.connect();
-await chat.join(); // gửi room:join, đợi ack { ok: true }
-```
-
-### Bước 4 — Gửi event
-
-```ts
+await chat.join();
 chat.emit("message", { text: "Xin chào!" });
-// Trên dây thực tế là event "chat:message"
-```
 
-### Bước 5 — Rời phòng / ngắt kết nối
-
-```ts
 await chat.leave();
-client.disconnect(); // xóa danh sách room đã join (không auto re-join)
+client.disconnect();
 ```
 
 ---
@@ -132,31 +103,18 @@ client.disconnect(); // xóa danh sách room đã join (không auto re-join)
 
 | # | Quy tắc | Hậu quả nếu sai |
 |---|---------|------------------|
-| 1 | **`connect()` trước `join()`** | Join có thể treo hoặc lỗi |
-| 2 | **`join()` thành công trước `emit()` room** | Server bỏ qua event (im lặng) |
-| 3 | **Tên room khớp server** (`"chat"` ↔ `sockets/chat/`) | Ack `{ ok: false, error: "unknown room" }` |
+| 1 | **`connect()` trước `join()`** | Join treo / lỗi |
+| 2 | **`join()` OK trước `emit()` room** | Server im lặng |
+| 3 | **Tên room khớp server** | `unknown room` |
 
-**Event namespace** (vd `ping` trong `sockets/index.ts`): dùng `client.emit` / `client.on` — **không** qua `room()`.
-
-**Event broadcast tùy tên** (vd server emit `chat:welcome`): dùng `client.on("welcome", …)` hoặc đúng tên wire — không tự prefix thêm lần nữa.
+Event namespace (`ping`…): `client.on` / `client.emit` — không qua `room()`.
 
 ---
 
 ## 4. Luồng kết nối
 
 ```
-  App                    nnn-socket.io-client          Server nnn-socket.io
-   │                              │                              │
-   │  room("chat").on("message")  │                              │
-   │─────────────────────────────►│  socket.on("chat:message")   │
-   │                              │                              │
-   │  connect()                   │──── WebSocket connect ────────►│
-   │                              │                              │
-   │  chat.join()                 │── room:join { room:"chat" }─►│
-   │                              │◄── ack { ok, params } ───────│
-   │                              │                              │
-   │  chat.emit("message", data)  │── emit "chat:message" ───────►│ on.message
-   │                              │◄── (server có thể broadcast) │
+App → connect() → chat.join() → room:join + ack → chat.emit("message") → chat:message
 ```
 
 ---
@@ -165,13 +123,11 @@ client.disconnect(); // xóa danh sách room đã join (không auto re-join)
 
 | Server | Client |
 |--------|--------|
-| `room:join` + ack | `await room.join()` hoặc `await client.join("chat")` |
-| `room:leave` + ack | `await room.leave()` |
-| `on.message` trong `sockets/chat/index.ts` | `chat.emit("message", x)` → wire `chat:message` |
-| `on.ping` trong `sockets/index.ts` | `client.emit("ping", x)` |
-| `sockets/room/[id]/index.ts` | `client.room("room/[id]", { id: "abc" })` |
-
-`joinEvent`, `leaveEvent`, `namespace` phải **giống** server nếu bạn đổi mặc định.
+| `room:join` | `await room.join()` |
+| `room:leave` | `await room.leave()` |
+| `on.message` (`chat/`) | `chat.emit("message", x)` |
+| `on.save` + ack | `await room.emitAck("save", payload)` |
+| `room/[id]/` | `client.room("room/[id]", { id })` |
 
 ---
 
@@ -186,224 +142,138 @@ const client = createNnnClient({
 });
 
 const chat = client.room("chat");
-
-chat.on("message", (payload) => console.log("Nhận:", payload));
-chat.on("welcome", (data) => console.log("Welcome:", data)); // nếu server emit chat:welcome
+chat.on("message", console.log);
 
 await client.connect();
 
 try {
-  const { room, params } = await chat.join();
-  console.log("Đã vào", room, params); // params thường {} với room tĩnh
+  await chat.join();
   chat.emit("message", { text: "Xin chào!" });
 } catch (err) {
-  if (err instanceof NnnRoomError) {
-    console.error("Join bị từ chối:", err.ack.error);
-  } else {
-    throw err;
-  }
+  if (err instanceof NnnRoomError) console.error(err.ack.error);
 }
 
-// Khi xong
 await chat.leave();
 client.disconnect();
+```
+
+### Ack trên room event (server ≥ 0.0.2)
+
+```ts
+const notes = client.room("notes");
+await client.connect();
+await notes.join();
+
+const res = await notes.emitAck<{ ok: boolean; id: string }>("save", {
+  title: "Ghi chú",
+});
+console.log(res.id);
 ```
 
 ---
 
 ## 7. Room động `[param]`
 
-Trên server, file `sockets/room/[id]/index.ts` nghĩa là mỗi phòng cụ thể có tên **`room/<giá-trị-id>`**, không phải chuỗi `"room/[id]"`.
-
-| File server | Bạn join | `params` sau ack |
-|-------------|----------|------------------|
-| `sockets/room/[id]/index.ts` | `"room/abc"` | `{ id: "abc" }` |
-| `sockets/game/[matchId]/lobby/index.ts` | `"game/m1/lobby"` | `{ matchId: "m1" }` |
-
-### Cách dùng (khuyến nghị)
-
 ```ts
 const room = client.room("room/[id]", { id: "alpha" });
-// room.room === "room/alpha"
-
-room.on("said", console.log);
-
 await client.connect();
 await room.join();
-console.log(room.params); // { id: "alpha" }
-
 room.emit("say", "Hi"); // wire: "room/alpha:say"
 ```
 
-### Cách khác
-
 ```ts
 import { buildRoom } from "nnn-socket.io-client";
-
-const name = buildRoom("room/[id]", { id: "alpha" });
-await client.join(name);
-// hoặc: await client.join("room/[id]", { id: "alpha" });
+buildRoom("room/[id]", { id: "abc" }); // "room/abc"
 ```
 
-### Đổi phòng (một phòng tại một thời điểm)
-
-```ts
-async function switchRoom(id: string) {
-  const next = client.room("room/[id]", { id });
-  const prev = client.joinedRooms.find((r) => r.startsWith("room/"));
-  if (prev) await client.leave(prev);
-  return next.join();
-}
-```
-
-### Lưu ý
-
-- Giá trị `[param]` **không chứa `/`**.
-- Tên phòng **không chứa `:`** (server tách `phòng:event` bằng dấu `:`).
-- Chi tiết server: [Room động](../nnn-socket.io/README.vi.md#9-room-động-param) · Demo: [room.html](../nnn-socket.io/demo/room.html)
+Chi tiết: [Room động (server)](https://github.com/theanh-it/nnn-socket.io/blob/main/README.vi.md#9-room-động-param)
 
 ---
 
 ## 8. Reconnect
 
-| Hành động | `autoRejoin` (mặc định `true`) |
-|-----------|-------------------------------|
-| Mất mạng / `socket.disconnect()` rồi connect lại | Tự `room:join` lại các phòng trong `joinedRooms` |
-| `client.disconnect()` | Xóa `joinedRooms` — **không** re-join |
+Mặc định `autoRejoin: true` — sau reconnect tự `room:join` lại các phòng trong `joinedRooms`.
 
 ```ts
-const client = createNnnClient({
+createNnnClient({
   url: "http://localhost:3000",
   onRejoinError(room, err) {
     console.warn("Không vào lại được", room, err);
-    // room đã bị xóa khỏi joinedRooms — có thể join() thủ công
   },
-  // hoặc: logRejoinErrors: true
 });
 ```
 
-Tắt auto re-join: `autoRejoin: false`.
+`client.disconnect()` xóa `joinedRooms` — không re-join.
 
 ---
 
 ## 9. API tham khảo
 
-### `createNnnClient(options)`
+### `RoomHandle`
 
-| Option | Mặc định | Mô tả |
-|--------|----------|-------|
-| `url` | *(bắt buộc)* | URL server, vd `http://localhost:3000` |
-| `namespace` | `"/"` | Khớp `nnnSocketIo({ namespace })` |
-| `joinEvent` | `"room:join"` | Khớp server |
-| `leaveEvent` | `"room:leave"` | Khớp server |
-| `autoRejoin` | `true` | Join lại sau reconnect |
-| `ackTimeout` | `10000` | Timeout ack join/leave (ms) |
-| `socketOptions` | `{}` | Truyền vào `io()` — `auth`, `transports`, … |
-| `onRejoinError` | — | Callback khi re-join thất bại |
-| `logRejoinErrors` | `false` | `console.warn` nếu không có callback |
+| Method | Mô tả |
+|--------|-------|
+| `join()` / `leave()` | Protocol + ack |
+| `emit` / `emitJoined` | Gửi event không đợi ack |
+| `emitAck` / `emitJoinedAck` | Gửi event + đợi ack từ server |
+| `on` / `once` / `off` | Nghe `room:event` |
+| `.joined` / `.params` / `.room` | Trạng thái client |
 
-### `NnnSocketClient`
+### `createNnnClient`
 
-| Thành viên | Mô tả |
-|------------|-------|
-| `connect()` | Mở kết nối (socket `autoConnect: false`) |
-| `disconnect()` | Ngắt và xóa `joinedRooms` |
-| `room(name)` / `room(template, params)` | Lấy `RoomHandle` |
-| `join` / `leave` | Shortcut giống `room(...).join()` |
-| `on` / `once` / `off` / `emit` | Event **namespace** (không prefix room) |
-| `joinedRooms` | Danh sách tên phòng đã join thành công |
-| `socket` | Instance `socket.io-client` gốc |
+| Option | Mặc định |
+|--------|----------|
+| `url` | *(bắt buộc)* |
+| `namespace` | `"/"` |
+| `autoRejoin` | `true` |
+| `ackTimeout` | `10000` |
 
-### `RoomHandle` (`client.room("chat")`)
-
-| Method / prop | Mô tả |
-|---------------|-------|
-| `join()` / `leave()` | Protocol + ack; lỗi → `NnnRoomError` |
-| `emit(event, ...args)` | Gửi `chat:event` |
-| `emitJoined(event, ...args)` | `join()` rồi `emit` |
-| `on` / `once` / `off` | Nghe `chat:event`; `on` trả hàm unsubscribe |
-| `.joined` | Đã join phía client |
-| `.params` | Params từ ack (room động) |
-| `.room` | Tên phòng đã resolve |
-
-### `buildRoom(template, params)`
-
-```ts
-buildRoom("room/[id]", { id: "abc" }); // "room/abc"
-```
-
-Thiếu key → `NnnSocketError`.
+Xem [README EN](https://github.com/theanh-it/nnn-socket.io-client/blob/main/README.md#9-api-reference) cho bảng đầy đủ.
 
 ---
 
 ## 10. Lỗi & xử lý sự cố
 
-### Các class lỗi
-
 | Class | Khi nào |
 |-------|---------|
-| `NnnRoomError` | Server ack `{ ok: false, error }` |
-| `NnnAckTimeoutError` | Không nhận ack (sai namespace, server tắt, …) |
-| `NnnSocketError` | Cấu hình client (thiếu `url`, thiếu param `buildRoom`, …) |
+| `NnnRoomError` | Ack `{ ok: false }` |
+| `NnnAckTimeoutError` | Hết timeout (sai namespace, server tắt, …) |
+| `NnnSocketError` | Cấu hình / param thiếu |
 
-### Checklist (theo thứ tự)
-
-1. Server chạy và log có `Registered … room(s): chat, …`?
-2. `await client.connect()` thành công? (không `connect_error`)
-3. `await room.join()` — ack `ok: true`? (bắt `NnnRoomError`)
-4. `namespace` client = server?
-5. Đã `join()` trước `emit()`?
-6. Tên event: `chat.emit("message")` không phải `emit("chat:message")` trên handle (handle đã prefix).
-
-| Triệu chứng | Nguyên nhân thường gặp |
-|-------------|-------------------------|
-| Không nhận tin nhắn | Chưa join / listener đăng ký sau emit |
-| `NnnRoomError: unknown room` | Sai tên room hoặc thiếu file server |
-| `NnnAckTimeoutError` on join | Sai namespace hoặc server không có `room:join` |
-| Sau reconnect không nhận event | Re-join fail — xem `onRejoinError` |
+1. Server **nnn-socket.io ≥ 0.0.2**?
+2. `connect()` OK?
+3. `join()` OK?
+4. Đã join trước `emit()` / `emitAck()`?
 
 ---
 
 ## 11. Browser & bundler
 
-Vite / React / Vue:
-
-```bash
-npm install nnn-socket.io-client socket.io-client
-```
-
 ```ts
 import { createNnnClient } from "nnn-socket.io-client";
 ```
 
-Build package target browser; `socket.io-client` phải có trong bundle (peer dep).
-
-HTML + CDN `socket.io` + ESM bundle từ `dist/index.js` — xem [socket.io-client](https://socket.io/docs/v4/client-api/).
+Vite / React / Vue — cài `socket.io-client` (peer dep).
 
 ---
 
 ## 12. FAQ
 
-**Có dùng được không có server nnn-socket.io?**  
-Chỉ khi server khác implement đúng `room:join` / `room:leave` và prefix `room:event`.
+**Không dùng server nnn-socket.io?**  
+Chỉ khi server khác implement cùng protocol.
 
-**Có cần TypeScript?**  
-Không. Import từ `dist/index.js` hoặc types tùy chọn.
+**Ack trên `notes:save`?**  
+`await room.emitAck("save", payload)` — cần server ≥ 0.0.2.
 
-**Một client nhiều phòng?**  
-Có — `await client.join("chat")` rồi `await client.join("game/lobby")`.
-
-**Ack trên `chat:save`?**  
-Room `emit` không hỗ trợ ack. Dùng `client.socket.on("chat:save", (data, ack) => …)` thủ công.
-
-**Khác gì `socket.io-client` thuần?**  
-Thuần: bạn tự protocol. Package này: convention của `nnn-socket.io` có sẵn.
+**Nhiều phòng?**  
+`await client.join("chat")` rồi `await client.join("notes")`.
 
 ---
 
 ## 13. Liên kết & License
 
-- Server: [nnn-socket.io](../nnn-socket.io/) · [README server (VI)](../nnn-socket.io/README.vi.md)
-- [socket.io-client docs](https://socket.io/docs/v4/client-api/)
+- Server: [npm](https://www.npmjs.com/package/nnn-socket.io) · [GitHub](https://github.com/theanh-it/nnn-socket.io)
+- [socket.io-client](https://socket.io/docs/v4/client-api/)
+- [Changelog](./CHANGELOG.md)
 
 MIT

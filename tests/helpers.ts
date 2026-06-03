@@ -78,6 +78,24 @@ export const writeChatRoom = (opts?: { blockRejoin?: boolean }) => {
   );
 };
 
+export const writeNotesRoom = () => {
+  const dir = path.join(TEST_SOCKETS_DIR, "notes");
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(
+    path.join(dir, "index.ts"),
+    `module.exports = {
+      on: {
+        save(socket, ctx, payload, ack) {
+          if (typeof ack !== "function") return;
+          const title = String(payload?.title ?? "").trim();
+          if (!title) return ack({ ok: false, error: "title required" });
+          ack({ ok: true, id: "note-1", room: ctx.room, title });
+        },
+      },
+    };`
+  );
+};
+
 export const writeDynamicRoom = () => {
   const dir = path.join(TEST_SOCKETS_DIR, "room", "[id]");
   mkdirSync(dir, { recursive: true });

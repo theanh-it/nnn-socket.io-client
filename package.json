@@ -1,7 +1,7 @@
 {
   "name": "nnn-socket.io-client",
-  "version": "0.0.1",
-  "description": "Socket.IO client for nnn-socket.io — room:join/leave, auto-prefixed room events, reconnect re-join",
+  "version": "0.0.2",
+  "description": "Official Socket.IO client for nnn-socket.io — room:join/leave, auto-prefixed events, reconnect re-join, room ack",
   "main": "./dist/index.js",
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -36,13 +36,14 @@
     "dist/types.d.ts",
     "README.md",
     "README.vi.md",
+    "CHANGELOG.md",
     "LICENSE"
   ],
   "scripts": {
     "build": "rm -rf dist && tsc -p tsconfig.build.json && bun build ./src/index.ts --outdir ./dist --target browser --external socket.io-client",
     "test": "bun test tests --concurrency 1",
     "prepack": "bun run build",
-    "prepublishOnly": "bun run build"
+    "prepublishOnly": "bun test tests --concurrency 1 && bun run build"
   },
   "keywords": [
     "socket.io-client",
